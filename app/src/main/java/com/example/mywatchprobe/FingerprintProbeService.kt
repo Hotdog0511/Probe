@@ -11,7 +11,9 @@ class FingerprintProbeService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-        gestureCallback = object : FingerprintGestureController.FingerprintGestureCallback() {
+        
+        // 修复点：创建局部变量再注册，避免 Kotlin 智能类型转换报错
+        val callback = object : FingerprintGestureController.FingerprintGestureCallback() {
             override fun onGestureDetected(gesture: Int) {
                 val action = when (gesture) {
                     FingerprintGestureController.FINGERPRINT_GESTURE_SWIPE_UP -> "向上滑 ⬆️"
@@ -23,14 +25,21 @@ class FingerprintProbeService : AccessibilityService() {
             }
             override fun onGestureDetectionAvailabilityChanged(available: Boolean) {}
         }
-        fingerprintGestureController.registerFingerprintGestureCallback(gestureCallback, null)
+        
+        gestureCallback = callback
+        fingerprintGestureController.registerFingerprintGestureCallback(callback, null)
         Toast.makeText(this, "指纹探针启动", Toast.LENGTH_SHORT).show()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
     override fun onInterrupt() {}
+    
     override fun onDestroy() {
-        gestureCallback?.let { fingerprintGestureController.unregisterFingerprintGestureCallback(it) }
+        // 修复点：同样使用局部变量安全注销
+        val callback = gestureCallback
+        if (callback != null) {
+            fingerprintGestureController.unregisterFingerprintGestureCallback(callback)
+        }
         super.onDestroy()
     }
 }
